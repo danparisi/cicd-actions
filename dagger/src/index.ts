@@ -99,6 +99,10 @@ export class Cicd {
    * (blocking, stack-native eslint). Requires `frontend/` with pnpm and
    * a `lint` script; `ci()` additionally requires root `pom.xml`
    * (via `backendTest`); missing dirs/scripts fail fast — no fallback.
+   *
+   * The Opengrep binary lives in a named cache volume, downloaded once
+   * per engine cache — not on every run (pre-push would pay the GitHub
+   * release download each time otherwise).
    */
   @func()
   async lint(source: Directory): Promise<string> {
@@ -108,11 +112,16 @@ export class Cicd {
       .container()
       .from(NODE_IMAGE)
       .withMountedDirectory("/src", source)
+      .withMountedCache("/opt/lint-tools", dag.cacheVolume("lint-tools"))
       .withWorkdir("/src")
-      .withExec(["wget", "-O", "/usr/local/bin/opengrep", OPENGREP_MUSL_URL])
-      .withExec(["chmod", "+x", "/usr/local/bin/opengrep"])
       .withExec([
-        "opengrep",
+        "sh",
+        "-c",
+        `[ -x /opt/lint-tools/opengrep ] || { wget -O /opt/lint-tools/opengrep "${OPENGREP_MUSL_URL}" && chmod +x /opt/lint-tools/opengrep; }`,
+      ])
+      .withExec(["chmod", "+x", "/opt/lint-tools/opengrep"])
+      .withExec([
+        "/opt/lint-tools/opengrep",
         "scan",
         "--config",
         "p/security-audit",
