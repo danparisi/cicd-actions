@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# pre-push — block force pushes to protected branches (develop/main/master)
+# Second line of defense; primary is .opencode/plugins/block-destructive-git.js
+#
+# Install: git config core.hooksPath scripts/githooks
+# (falls back to: cp scripts/githooks/pre-push .git/hooks/pre-push)
+
+protected="^(develop|main|master)$"
+while read -r local_ref local_sha remote_ref remote_sha; do
+  # remote_ref like refs/heads/develop
+  branch=$(echo "$remote_ref" | sed 's|refs/heads/||')
+  if echo "$branch" | grep -Eq "$protected"; then
+    # Check if this is a force push (remote_sha not ancestor of local_sha and not a delete)
+    # Deletion: local_sha is all zeros
+    if echo "$local_sha" | grep -qE '^0+$'; then
+      echo "pre-push: blocked — deletion of protected branch $branch is forbidden" >&2
+      exit 1
+    fi
+    # Forced update detection: remote_sha != 0 and local_sha != 0 and remote_sha not reachable from local? Actually force is when remote not ancestor.
+    # Simpler: deny any non-fast-forward — check if remote_sha is ancestor of local_sha
+    if [[ "$remote_sha" != "0000000000000000000000000000000000000000" ]]; then
+      if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+        echo "pre-push: blocked — force push to protected branch $branch is forbidden" >&2
+        echo "Allowed: git fetch origin $branch && git switch $branch && git merge --no-ff <feat-branch> && git push origin $branch" >&2
+        exit 1
+      fi
+    fi
+  fi
+done
+exit 0
