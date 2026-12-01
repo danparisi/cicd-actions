@@ -2,7 +2,7 @@
 
 Library of pluggable GitHub composite actions + Dagger module for local parity. Consumers pin `@v1`. No app code, no test suite, no workflows in this repo.
 
-## Board (issue tracker — `support-board-*` skills, never `gh`)
+## Board (issue tracker — `flowpilot-board-*` skills, never `gh`)
 
 Cross-repo hygiene and pipeline work is tracked on the support board (dev stage
 `https://lenovo-m80q.tailc0ff69.ts.net/flowpilot-hub/dev`), board
@@ -13,7 +13,7 @@ board and no GitHub Issues flow.
   Transport from `~/.config/support-cli/config.json` (vault backup `support.BOARD_TOKEN`)
   or `BOARD_BASE_URL`/`BOARD_TOKEN`; prove it with `support-cli health` +
   `support-cli boards find "GitHub Repos"`.
-- **Skills** (global links): `~/.agents/skills/support-board-create-backlog-issue`,
+- **Skills** (global links): `~/.agents/skills/flowpilot-board-create-backlog-issue`,
   `-handle-backlog-issue`, `-create-ready-issue`, `-implement-issue`, `-review-issue`,
   `-dispatch`, backed by `flowpilot-hub/skills/`. All move entrypoints are
   flow-guarded (`openspec/sdlc.yaml` governs every move; missing = default six
