@@ -9,9 +9,7 @@ Cross-repo hygiene and pipeline work is tracked on the support board (dev stage
 **`GitHub Repos`** (slug `github-repos`, keys `GR-N`) — this repo has no dedicated
 board and no GitHub Issues flow.
 
-- **Session env:** `BOARD_TITLE="GitHub Repos"`, `BOARD_AGENT=opencode-agent`.
-  Transport from `~/.config/flowpilot-cli/config.json` (vault backup `support.BOARD_TOKEN`)
-  or `BOARD_BASE_URL`/`BOARD_TOKEN`; prove it with `flowpilot-cli health` +
+- **Env:** the runtime provides host vars (`BOARD_BASE_URL`, `BOARD_AGENT` default) — never hand-export them. The task provides ticket vars (`BOARD_TITLE="GitHub Repos"`) per ticket; the skills resolve the rest. Transport lives in `~/.config/flowpilot-cli/config.json` (vault backup `support.BOARD_TOKEN`; never print or commit it). Prove with `flowpilot-cli health` +
   `flowpilot-cli boards find "GitHub Repos"`.
 - **Skills** (global links): `~/.agents/skills/flowpilot-board-create-backlog-issue`,
   `-handle-backlog-issue`, `-create-ready-issue`, `-implement-issue`, `-review-issue`,
