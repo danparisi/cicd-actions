@@ -10,5 +10,6 @@ commands:
 gates:
   In progress: [tests-pass, merge, move, handoff, cleanup, close]
 openspec: false
+review_floor: none
 handoff: true
 express_target: Done
