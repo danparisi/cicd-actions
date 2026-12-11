@@ -14,11 +14,12 @@ board and no GitHub Issues flow.
 - **Skills** (global links): `~/.agents/skills/flowpilot-board-create-backlog-issue`,
   `-handle-backlog-issue`, `-create-ready-issue`, `-implement-issue`, `-review-issue`,
   `-dispatch`, backed by `flowpilot-hub/skills/`. All move entrypoints are
-  flow-guarded (`openspec/sdlc.yaml` governs every move; missing = default six
-  columns); this repo may add its own `openspec/sdlc.yaml`. Claim before writing (`board_claim_card`),
+  flow-guarded (`openspec/sdlc.yaml` governs every move; this repo already has
+  its own — five columns, merge from In progress). Claim before writing (`board_claim_card`),
   `board_require_owned` before In review/Done; only an `LLM` user is assignable.
 - **Work here:** branch `main`, worktree `.worktrees/feat/GR-<n>-<slug>`, merge at
-  `In review→Done` only. Verification is this repo's: `cd dagger && npm ci && npx
+  `In progress→Done` only (this repo's flow has no In review column — merging
+  rides In progress). Verification is this repo's: `cd dagger && npm ci && npx
   tsc --noEmit` for typecheck, `dagger call lint --source <app>` when the engine is
   available, and the consuming repo's gates for anything shipped to `v1`.
 
