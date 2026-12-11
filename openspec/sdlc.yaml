@@ -1,0 +1,14 @@
+# Per-repo SDLC flow for cicd-actions (explicit adoption, Task 13).
+# GitHub Repos board (shared cross-repo board; repo is remote-derived).
+# Five columns, merge-only review: no In review column — merging rides
+# In progress, openspec off (this repo has no spec archive).
+version: 1
+board: github-repos
+columns: [Backlog, Ready, Planned, In progress, Done]
+commands:
+  test: bash scripts/verify.sh
+gates:
+  In progress: [tests-pass, merge, move, handoff, cleanup, close]
+openspec: false
+handoff: true
+express_target: Done
