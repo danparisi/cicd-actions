@@ -15,8 +15,9 @@ board and no GitHub Issues flow.
   `-handle-backlog-issue`, `-create-ready-issue`, `-implement-issue`, `-review-issue`,
   `-dispatch`, backed by `flowpilot-hub/skills/`. All move entrypoints are
   flow-guarded (`openspec/sdlc.yaml` governs every move; this repo already has
-  its own — five columns, merge from In progress). Claim before writing (`board_claim_card`),
-  `board_require_owned` before In review/Done; only an `LLM` user is assignable.
+  its own — merge-only flow on `main`, merging rides In progress). Claim before writing (`board_claim_card`),
+  `board_require_owned` gates the In progress merge exit (this flow has no In review
+  column); only an `LLM` user is assignable.
 - **Work here:** branch `main`, worktree `.worktrees/feat/GR-<n>-<slug>`, merge at
   `In progress→Done` only (this repo's flow has no In review column — merging
   rides In progress). Verification is this repo's: `cd dagger && npm ci && npx
