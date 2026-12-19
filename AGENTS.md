@@ -1,67 +1,41 @@
 # AGENTS.md
 
-Library of pluggable GitHub composite actions + Dagger module for local parity. Consumers pin `@v1`. No app code, no test suite, no workflows in this repo.
+Library of pluggable GitHub composite actions + Dagger module for local parity. No app code, no workflows in this repo. Consumers SHA-pin (`danparisi/cicd-actions/<tool>@<full-sha> # vX`); the moving `v1` tag is for reference, never float it where SHAs are used. Branch `main`.
 
-## Board (issue tracker — `flowpilot-board-*` skills, never `gh`)
+## Board
 
-Cross-repo hygiene and pipeline work is tracked on the support board (dev stage
-`https://lenovo-m80q.tailc0ff69.ts.net/flowpilot-hub/dev`), board
-**`GitHub Repos`** (slug `github-repos`, keys `GR-N`) — this repo has no dedicated
-board and no GitHub Issues flow.
-
-- **Env:** the runtime provides host vars (`BOARD_BASE_URL`, `BOARD_AGENT` default) — never hand-export them. If host vars are unset, report broken provisioning instead of working around it with a manual export. The task provides ticket vars (`BOARD_TITLE="GitHub Repos"`) per ticket; the skills resolve the rest. Transport lives in `~/.config/flowpilot-cli/config.json` (vault backup `support.BOARD_TOKEN`; never print or commit it). Prove with `flowpilot-cli health` +
-  `flowpilot-cli boards find "GitHub Repos"`.
-- **Skills** (global links): `~/.agents/skills/flowpilot-board-create-backlog-issue`,
-  `-handle-backlog-issue`, `-create-ready-issue`, `-implement-issue`, `-review-issue`,
-  `-dispatch`, backed by `flowpilot-hub/skills/`. All move entrypoints are
-  flow-guarded (`openspec/sdlc.yaml` governs every move; this repo already has
-  its own — merge-only flow on `main`, merging rides In progress). Claim before writing (`board_claim_card`),
-  `board_require_owned` gates the In progress merge exit (this flow has no In review
-  column); only an `LLM` user is assignable.
-- **Work here:** branch `main`, worktree `.worktrees/feat/GR-<n>-<slug>`, merge at
-  `In progress→Done` only (this repo's flow has no In review column — merging
-  rides In progress). Verification is this repo's: `cd dagger && npm ci && npx
-  tsc --noEmit` for typecheck, `dagger call lint --source <app>` when the engine is
-  available, and the consuming repo's gates for anything shipped to `v1`.
+Canonical contract: workspace-root `AGENTS.md` ## Board. This repo has no
+dedicated board: cross-repo work uses **GitHub Repos** (`github-repos`, keys
+`GR-N`) — `BOARD_TITLE="GitHub Repos"`, repo dir from task/cwd. Flow per
+`openspec/sdlc.yaml`: merge-only on `main` (no In review column, merging rides
+In progress, `review_floor: none`); worktree `.worktrees/feat/GR-<n>-<slug>`.
+Verify: `bash scripts/verify.sh` (pins+parity+anatomy+`tsc`, no engine needed).
 
 ## Docker access
 
-`docker` CLI/SDKs already target the engine — use them directly, don't probe.
-- Unix socket: `/var/run/docker.sock` (host or privileged container).
-- TCP proxy inside containers: `$DOCKER_HOST` set (e.g. `tcp://<ip>:2375`) → docker-in-docker gateway; `docker info` confirms it works.
-- Rule: `$DOCKER_HOST` set → TCP proxy; else socket.
+`docker` CLI/SDKs already target the engine — use directly, don't probe. Unix socket `/var/run/docker.sock`, or `$DOCKER_HOST` TCP proxy in containers. Rule: `$DOCKER_HOST` set → proxy; else socket.
 
-## Layout
+## Layout + composite anatomy
 
-- `<tool>/action.yml` — one composite action each: `opengrep/`, `trivy-fs/`, `gitleaks/`, `biome/`, `zizmor/`, `osv-scanner/`
-- `dagger/` — Dagger TS-SDK module (`src/index.ts`): `backendTest`, `frontendTest`, `lint`, `ci`
+- `<tool>/action.yml` ×6: `opengrep/`, `trivy-fs/`, `gitleaks/`, `biome/`, `zizmor/`, `osv-scanner/`
+- `dagger/` TS-SDK module (`src/index.ts`): `backendTest`, `frontendTest`, `lint`, `ci`
 
-## Composite action anatomy (all 6 follow it)
+Every action: `mkdir reports/sarif` → run → empty-SARIF fallback (`{"version":"2.1.0","runs":[]}`) → `upload-sarif` (`if: always()`, unique `category`). Inputs: `fail-on` + `output` everywhere; `version` everywhere except `trivy-fs` (version = upstream tag `aquasecurity/trivy-action@v0.24.0`). Extras: `severity` (trivy-fs), `working-directory` (biome), `workflows` (zizmor).
 
-`mkdir reports/sarif` → run tool → empty-SARIF fallback (`{"version":"2.1.0","runs":[]}` if file missing) → `upload-sarif` with `if: always()` and unique `category`.
-Standard inputs: `fail-on` (`'true'`/`'false'`) + `output` (default `reports/sarif/<tool>.sarif`) everywhere; `version` everywhere except `trivy-fs` (tool version is the upstream tag `aquasecurity/trivy-action@v0.24.0`, not an input). Per-action extras: `severity` (trivy-fs), `working-directory` (biome), `workflows` (zizmor).
+`fail-on` defaults (contract — never change silently): blocking `'true'` = `trivy-fs` (HIGH,CRITICAL), `gitleaks`; warn-only `'false'` = `opengrep`, `biome`, `zizmor`, `osv-scanner`.
 
-`fail-on` defaults (contract — never change silently, `description` states it):
-- Blocking `'true'`: `trivy-fs` (HIGH,CRITICAL), `gitleaks`
-- Warn-only `'false'`: `opengrep`, `biome`, `zizmor`, `osv-scanner`
+## Pinning
 
-## Pinning rules
-
-- No `latest`/floating tags. Third-party actions pinned to full commit SHA with version in trailing comment (re-pin manually — `.github/dependabot.yml` tracks only npm in `/dagger`, not GH Action SHAs). `trivy-action@0.24.0` stays as-is (already pinned).
-- Tool versions are `version` inputs with defaults; containers pinned by immutable tag (not digest — digests are arch-specific; resolve via `docker buildx imagetools inspect <ref>` when promoting).
-- Current pins live in `README.md` "Pinned versions" + the `dagger/src/index.ts` constants where they exist (opengrep, gitleaks) — update both when bumping those; action-only versions (zizmor, biome, osv-scanner) intentionally have no Dagger constant (`scripts/verify.sh` asserts dagger must not pin biome).
+No `latest`/floating tags. Third-party actions: full SHA + version comment (Dependabot tracks only npm in `/dagger`, not action SHAs — re-pin manually; `trivy-action@0.24.0` already pinned, leave). Tool versions are `version` inputs; containers by immutable tag (not digest — arch-specific; `docker buildx imagetools inspect` when promoting). Current pins: `README.md` “Pinned versions” + `dagger/src/index.ts` constants where they exist (opengrep, gitleaks) — update both on bump; action-only versions (zizmor, biome, osv-scanner) intentionally have no Dagger constant (`scripts/verify.sh` asserts dagger must not pin biome).
 
 ## Dagger module
 
-- `dagger.json` engine `v0.21.12`; requires Dagger CLI 0.21+ + Docker daemon for runs.
-- First `dagger develop` in `dagger/` (generates gitignored `sdk/` bindings; `call` fails at load without it). Typecheck needs no engine/Docker (`node_modules/` not vendored): `npm ci && npx tsc --noEmit`.
-- Local runs: `cd dagger && dagger call lint --source /path/to/app` (<60s budget, typically ~15s) or `dagger call ci --source /path/to/app` (prints `ci green`).
-- Gotchas: `frontendTest` + the eslint step of `lint()` mount `source.directory("frontend")` and fail without `frontend/` (pnpm + a `lint` script assumed); `backendTest` needs `pom.xml` at source root (`mvn -B generate-sources` then `mvn -B test -DskipTests=false`); `lint()` is blocking but its SARIF is container-scoped (`/tmp/opengrep.sarif`) and never uploaded — upload happens only in composite actions.
-- Pre-push check (no engine/Docker): `bash scripts/verify.sh` (pins + parity + anatomy + `tsc`).
+- `dagger.json` engine `v0.21.12`; runs need Dagger CLI 0.21+ + Docker. First run `dagger develop` (generates gitignored `sdk/`; `call` fails without it). Typecheck needs no engine: `cd dagger && npm ci && npx tsc --noEmit`.
+- Local: `dagger call lint --source /path/to/app` (<60s, typically ~15s) or `dagger call ci --source …` (prints `ci green`).
+- Gotchas: `frontendTest` + lint's eslint step fail without `frontend/` (pnpm + `lint` script assumed); `backendTest` needs `pom.xml` at root (`generate-sources` then `test`); `lint()` SARIF is container-scoped, never uploaded.
 
 ## Add a tool / release
 
-1. New `<tool>/action.yml` following anatomy above (new `category`, `version`/`fail-on`/`output` inputs).
-2. Add catalog + pin rows in `README.md` (and Dagger constant if used in `lint()`).
-3. Move `v1` tag guardrail-friendly (no `--force`):
-   `git tag -f v1 && git push origin :refs/tags/v1 && git push origin v1`
+1. New `<tool>/action.yml` per anatomy (new `category`, `version`/`fail-on`/`output` inputs).
+2. Catalog + pin rows in `README.md` (+ Dagger constant if used in `lint()`).
+3. Move `v1` guardrail-friendly (no `--force`): `git tag -f v1 && git push origin :refs/tags/v1 && git push origin v1`
